@@ -1,132 +1,118 @@
 ## Problem  
 
-Given an array `A` of `N` integers (positive, zero or negative) and an integer `K`, find the **maximum length** of a contiguous sub‑array whose sum is **≤ K**.  
-If no such sub‑array exists (i.e., every element is larger than `K`), output `0`.
+Given an array `A` of `N` integers (the integers may be positive, negative or zero), find the length of the longest **contiguous** sub‑array whose elements sum to zero.  
+If no such sub‑array exists, output `0`.
 
-**Input**  
-- The first line contains two integers `N` and `K` (`1 ≤ N ≤ 2·10⁵`, `|K| ≤ 10⁹`).  
-- The second line contains `N` integers `A₁, A₂, …, Aₙ` (`|Aᵢ| ≤ 10⁹`).
+*Input*  
+- The first line contains a single integer `N` (`1 ≤ N ≤ 10⁵`) – the size of the array.  
+- The second line contains `N` space‑separated integers `A[i]` (`|A[i]| ≤ 10⁹`).  
 
-**Output**  
-- A single integer – the length of the longest contiguous sub‑array with sum ≤ K.
+*Output*  
+- A single integer – the maximum length of a zero‑sum contiguous sub‑array.
 
-The algorithm must run in `O(N)` time and `O(N)` or `O(1)` extra space.
+The algorithm must run efficiently for the maximal constraints.
 
 
 
 ## Examples  
 
-| Input | Output | Explanation |
-|-------|--------|-------------|
-| `5 7`<br>`2 1 5 1 3` | `4` | Sub‑array `[2,1,5,1]` has sum 9 > 7, but `[1,5,1]` (len 3) and `[2,1,5]` (len 3) are ≤ 7. The longest is `[2,1,5,1]` after dropping the last element → length 4 with sum 5 ≤ 7. |
-| `6 3`<br>`4 -1 2 -2 3 1` | `5` | Sub‑array `[-1,2,-2,3,1]` sums to 3 and length 5. |
-| `3 0`<br>`5 6 7` | `0` | Every single element exceeds 0, so no valid sub‑array. |
+| # | Input | Output | Explanation |
+|---|-------|--------|-------------|
+| 1 | `6`<br>`1 2 -3 3 -1 2` | `3` | Sub‑array `[1, 2, -3]` (indices 0‑2) sums to 0 and has length 3. No longer zero‑sum sub‑array exists. |
+| 2 | `5`<br>`4 -2 -2 4 0` | `5` | The whole array sums to 0, so the answer is `5`. |
+| 3 | `4`<br>`1 2 3 4` | `0` | No contiguous sub‑array has sum 0. |
 
 
 
 ## Approach  
 
-The classic sliding‑window (two‑pointer) technique works when all numbers are **non‑negative**, because extending the right end never decreases the sum.  
-Since the array may contain negative values, a plain two‑pointer window can fail (the sum could drop after adding a negative element, allowing the window to be extended further).  
+The classic way to detect a zero‑sum sub‑array in linear time is to use **prefix sums**.
 
-To handle negatives efficiently we use a **prefix‑sum + monotonic queue** method:
+1. **Prefix sum definition** – `pref[i]` is the sum of the first `i` elements (`A[0] … A[i‑1]`).  
+   - `pref[0] = 0` (empty prefix).  
+2. If two prefix sums are equal, i.e. `pref[l] == pref[r]` with `l < r`, then the sum of the elements between `l` and `r‑1` is zero.  
+3. While scanning the array once, store for each distinct prefix sum the **first index** where it appears in a hash map.  
+4. When we encounter a prefix sum that has been seen before, the distance between the current index and the stored first index gives the length of a zero‑sum sub‑array. Keep the maximum of those lengths.  
+5. Also store the current index for prefix sum `0` (the empty prefix) – this automatically handles sub‑arrays that start at index 0.
 
-1. Compute prefix sums `P[0] = 0`, `P[i] = A₁ + … + Aᵢ` for `i = 1 … N`.  
-   The sum of sub‑array `A[l…r]` equals `P[r] - P[l-1]`.  
-2. We need the largest `r-l+1` such that `P[r] - P[l-1] ≤ K` ⇔ `P[l-1] ≥ P[r] - K`.  
-   For each `r` we want the **earliest** index `l-1` with a prefix sum **≥** `P[r] - K`.  
-3. Maintain a deque of candidate indices of prefix sums in **decreasing** order of their values.  
-   - While processing `r` from `0` to `N`, remove indices from the front that are **too small** (i.e., `P[front] < P[r] - K`) – they cannot satisfy the condition.  
-   - The index at the front now gives the smallest possible `l-1`, thus the longest sub‑array ending at `r`.  
-   - Update answer with `r - front`.  
-   - Before moving to the next `r`, insert the current index `r` into the deque while preserving decreasing order (`pop` from back while `P[back] ≤ P[r]`).  
-4. The deque operations are all amortised O(1), giving an overall O(N) solution.
-
-### Step‑by‑step algorithm
-```
-read N, K
-read array A
-P[0] = 0
-for i = 1 .. N:
-    P[i] = P[i-1] + A[i-1]          # Python uses 0‑based indexing
-
-deque = empty
-answer = 0
-
-for r = 0 .. N:
-    # discard indices that are too far left to satisfy the sum condition
-    while deque not empty and P[deque[0]] < P[r] - K:
-        deque.popleft()
-
-    if deque not empty:
-        answer = max(answer, r - deque[0])
-
-    # maintain decreasing prefix sums in the deque
-    while deque not empty and P[deque[-1]] <= P[r]:
-        deque.pop()
-    deque.append(r)
-
-print answer
-```
-
-The deque always stores indices in increasing order, and their corresponding prefix sums are strictly decreasing. This guarantees that the front index is the earliest possible start that still meets the sum constraint, yielding the maximal length.
+The algorithm therefore needs only one pass over the array and constant‑time map operations.
 
 
 
-## Solution
+### Step‑by‑step  
+
+1. Initialise a dictionary `first_occurrence = {0: 0}` (prefix sum 0 occurs before the array starts).  
+2. Set `pref = 0` and `best = 0`.  
+3. For each element `A[i]` (1‑based index `i = 1 … N`):  
+   a. `pref += A[i‑1]`.  
+   b. If `pref` has been seen before (`pref in first_occurrence`):  
+      - Compute candidate length `i - first_occurrence[pref]`.  
+      - Update `best = max(best, candidate)`.  
+   c. Else store `first_occurrence[pref] = i`.  
+4. After the loop, output `best`.
+
+
+
+## Solution  
 ```python
-#!/usr/bin/env python3
-"""
-Solution for the "Maximum Length Sub‑array with Sum ≤ K" problem.
-Works in O(N) time using a monotonic deque over prefix sums.
-"""
+# -------------------------------------------------------------
+#  Zero‑Sum Sub‑array – longest length
+#  -------------------------------------------------------------
+#  The solution follows the prefix‑sum + hashmap approach described
+#  in the README. It runs in O(N) time and O(N) auxiliary space.
+# -------------------------------------------------------------
 
 import sys
-from collections import deque
 
-def solve() -> None:
+def longest_zero_sum_subarray(arr):
+    """
+    Returns the length of the longest contiguous sub‑array whose sum is zero.
+    """
+    # prefix sum -> first index where this sum occurs (1‑based)
+    first_occurrence = {0: 0}
+    prefix = 0          # current prefix sum
+    best = 0            # answer to be returned
+
+    # iterate using 1‑based index for easier length calculation
+    for i, val in enumerate(arr, start=1):
+        prefix += val
+
+        if prefix in first_occurrence:
+            # sub‑array (first_occurrence[prefix] .. i‑1) sums to zero
+            length = i - first_occurrence[prefix]
+            if length > best:
+                best = length
+        else:
+            # remember the earliest position of this prefix sum
+            first_occurrence[prefix] = i
+
+    return best
+
+
+def main() -> None:
     data = sys.stdin.read().strip().split()
     if not data:
         return
-    it = iter(data)
-    N = int(next(it))
-    K = int(next(it))
-    A = [int(next(it)) for _ in range(N)]
-
-    # Prefix sums: P[0] = 0, P[i] = sum of first i elements (1‑based)
-    P = [0] * (N + 1)
-    for i in range(1, N + 1):
-        P[i] = P[i - 1] + A[i - 1]
-
-    dq = deque()          # stores indices of prefix sums, decreasing values
-    ans = 0
-
-    for r in range(N + 1):
-        # Remove indices that cannot satisfy P[l] >= P[r] - K
-        while dq and P[dq[0]] < P[r] - K:
-            dq.popleft()
-
-        # If deque not empty, the front gives the earliest feasible start
-        if dq:
-            ans = max(ans, r - dq[0])
-
-        # Maintain decreasing order of prefix sums in deque
-        while dq and P[dq[-1]] <= P[r]:
-            dq.pop()
-        dq.append(r)
-
-    print(ans)
+    n = int(data[0])
+    arr = list(map(int, data[1:1 + n]))
+    print(longest_zero_sum_subarray(arr))
 
 
 if __name__ == "__main__":
-    solve()
+    main()
 ```
+
+*The program reads from standard input, computes the answer, and prints it.*  
+
+
 
 ## Complexity  
 
-- **Time:** `O(N)` – each index is inserted and removed from the deque at most once.  
-- **Space:** `O(N)` for the prefix‑sum array (the deque itself holds at most `N+1` indices, but its size is amortised `O(N)`; the algorithm can be tweaked to `O(1)` extra space if we compute prefix sums on the fly).
+- **Time:** `O(N)` – each element is processed once, and dictionary look‑ups/inserts are O(1) on average.  
+- **Space:** `O(N)` – in the worst case all prefix sums are distinct, so the hash map stores `N+1` entries.
+
+
 
 ## Key Insight  
 
-Transform the sub‑array sum condition into a relation between prefix sums and maintain a **decreasing deque** of those prefix sums to retrieve the earliest feasible start in amortised constant time.
+A zero‑sum sub‑array exists exactly when two prefix sums are equal; tracking the earliest index of every prefix sum lets us obtain the longest such sub‑array in linear time.
