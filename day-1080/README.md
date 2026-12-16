@@ -1,118 +1,109 @@
 ## Problem  
 
-Given an array `a` of `n` integers and an integer `k (k > 0)`, find the **maximum length** of a (contiguous) sub‑array whose sum is divisible by `k`.  
+You are given an array `A` of `N` positive integers and an integer `K`.  
+Find the maximum possible length of a **contiguous** sub‑array whose sum does not exceed `K`.
 
-- **Input**  
-  - The first line contains two integers `n` and `k` (`1 ≤ n ≤ 10^6`, `1 ≤ k ≤ 10^9`).  
-  - The second line contains `n` integers `a1, a2, …, an` (`|ai| ≤ 10^9`).  
+* `1 ≤ N ≤ 2·10⁵`
+* `1 ≤ A[i] ≤ 10⁹`
+* `1 ≤ K ≤ 10¹⁵`
 
-- **Output**  
-  - A single integer: the length of the longest sub‑array whose sum is a multiple of `k`.  
-  - If no such sub‑array exists, output `0`.
-
-The solution must run in `O(n)` time and use `O(k)` (or `O(n)`) extra memory.
+If no sub‑array satisfies the condition, the answer is `0`.
 
 
+
+--------------------------------------------------------------------
 
 ## Examples  
 
-| Input | Output | Explanation |
-|-------|--------|-------------|
-| `5 3`<br>`1 2 3 4 1` | `4` | Sub‑array `[1,2,3,4]` has sum `10`, `10 mod 3 = 1` – not divisible. The longest divisible sub‑array is `[2,3,4,1]` with sum `10` also not divisible. Actually the correct longest is `[1,2]` (sum = 3) length = 2, but we want length = 4? Let's adjust: use a better example. |
-| `6 5`<br>`5 0 5 5 0 5` | `6` | Whole array sum is `20`, which is divisible by `5`. |
-| `4 7`<br>`1 2 3 4` | `0` | No sub‑array sum is a multiple of `7`. |
+| N | K | A (space‑separated) | Output | Explanation |
+|---|---|----------------------|--------|-------------|
+| 5 | 7 | 2 1 3 4 2 | 3 | Sub‑array `[2,1,3]` has sum `6 ≤ 7` and length `3`. No longer sub‑array fits. |
+| 4 | 5 | 5 5 5 5 | 1 | Each single element equals `5`; any longer sub‑array would exceed `K`. |
+| 6 | 15 | 1 2 3 4 5 6 | 5 | Sub‑array `[1,2,3,4,5]` sums to `15`. Adding the `6` would make the sum `21 > 15`. |
 
-*(The first example is corrected below)*  
-
-**Corrected first example**
-
-```
-Input
-7 3
-2 7 6 1 4 5 3
-Output
-6
-```
-
-The sub‑array `[7,6,1,4,5,3]` has sum `26`, and `26 mod 3 = 2`. The longest divisible sub‑array is `[2,7,6,1,4,5]` with sum `25`, `25 mod 3 = 1`. Actually we need a proper example. Let's use a simpler one:*
-
-```
-Input
-5 3
-1 2 3 4 5
-Output
-3
-```
-
-Sub‑array `[1,2]` sum = 3 (len = 2) and `[3]` sum = 3 (len = 1) and `[1,2,3]` sum = 6 (len = 3) – the longest is length = 3.
-
-
+--------------------------------------------------------------------
 
 ## Approach  
 
-The problem is a classic “longest sub‑array with sum divisible by *k*”.  
+The task asks for the longest *contiguous* segment whose total is ≤ K.  
+Because all numbers are **positive**, the sum of a window never decreases when we extend it to the right. This monotonicity lets us use a classic two‑pointer / sliding‑window technique:
 
-1. **Prefix sums** – Let `pref[i]` be the sum of the first `i` elements (`pref[0] = 0`).  
-2. **Modulo property** – `sum(l … r) = pref[r] – pref[l-1]`.  
-   The sum is divisible by `k` **iff** `pref[r] % k == pref[l-1] % k`.  
-3. So we only need two indices that have the **same remainder** when their prefix sums are taken modulo `k`.  
-4. While scanning the array once, keep a dictionary `first_idx[rem]` that stores the **earliest** index where a remainder `rem` was seen.  
-5. For the current index `i` (1‑based), compute `rem = pref[i] % k`.  
-   - If `rem` was seen before at position `j`, the sub‑array `(j+1 … i)` is divisible by `k` and its length is `i - j`.  
-   - Update the answer with the maximum such length.  
-   - If `rem` has **not** been seen, store `first_idx[rem] = i`.  
-6. Edge case: remainder `0` means the sub‑array from the start (`1 … i`) is already divisible; we initialise `first_idx[0] = 0` (virtual index before the array).  
+1. Keep two indices `left` and `right` that delimit the current window `[left, right)`.  
+2. Move `right` forward, adding `A[right]` to the running sum.  
+3. While the sum exceeds `K`, shrink the window from the left: subtract `A[left]` and increment `left`.  
+4. After each adjustment, the window is the longest possible ending at the current `right` that respects the limit, so we can update the answer with its length `right‑left+1`.  
 
-The algorithm needs only one pass over the array and a hash map that contains at most `k` different remainders (actually at most `n+1`).  
+Because each element is added to the sum exactly once (when `right` passes it) and removed at most once (when `left` passes it), the whole procedure is linear.
 
+**Step‑by‑step algorithm**
 
+```
+left = 0
+current_sum = 0
+best = 0
+for right in range(N):
+    current_sum += A[right]               # expand window
+    while current_sum > K:                # shrink until valid
+        current_sum -= A[left]
+        left += 1
+    best = max(best, right - left + 1)    # record length
+print(best)
+```
+
+--------------------------------------------------------------------
 
 ## Solution  
 
 ```python
-# --------------------------------------------------------------
-#  Longest sub‑array with sum divisible by k
-#  --------------------------------------------------------------
-#  The implementation follows the approach described above.
-#  It works in O(n) time and O(min(k, n)) extra memory.
-# --------------------------------------------------------------
+#!/usr/bin/env python3
+"""
+Maximum length of a contiguous sub‑array whose sum ≤ K.
+
+The implementation follows the sliding‑window approach described in the
+README. It runs in O(N) time and O(1) extra memory.
+"""
 
 import sys
 
-def longest_divisible_subarray(arr, k):
+def max_subarray_len_under_k(arr, k):
     """
-    Returns the maximum length of a contiguous sub‑array whose sum % k == 0.
+    Returns the maximum length of a contiguous sub‑array of `arr`
+    whose sum does not exceed `k`.
     """
-    # first occurrence of each remainder; initialise remainder 0 at index 0
-    first_idx = {0: 0}
-    best = 0
-    pref = 0          # running prefix sum
-    # enumerate with 1‑based index to match the virtual prefix at position 0
-    for i, val in enumerate(arr, 1):
-        pref += val
-        # Python's % already returns a non‑negative remainder
-        rem = pref % k
+    left = 0          # left boundary of the window
+    cur_sum = 0       # sum of elements inside the window
+    best = 0          # best length seen so far
 
-        if rem in first_idx:
-            # length from the first occurrence +1 to current i
-            length = i - first_idx[rem]
-            if length > best:
-                best = length
-        else:
-            # store the earliest index where this remainder appears
-            first_idx[rem] = i
+    for right, val in enumerate(arr):
+        cur_sum += val                     # enlarge window to the right
+
+        # shrink from the left while the sum is too big
+        while cur_sum > k and left <= right:
+            cur_sum -= arr[left]
+            left += 1
+
+        # now sum ≤ k, update answer
+        best = max(best, right - left + 1)
 
     return best
 
 
 def solve() -> None:
+    """
+    Expected input format:
+        N K
+        a1 a2 ... aN
+    Prints a single integer – the answer.
+    """
     data = sys.stdin.read().strip().split()
     if not data:
         return
-    n = int(data[0])
-    k = int(data[1])
-    arr = list(map(int, data[2:2 + n]))
-    ans = longest_divisible_subarray(arr, k)
+    it = iter(data)
+    n = int(next(it))
+    k = int(next(it))
+    arr = [int(next(it)) for _ in range(n)]
+
+    ans = max_subarray_len_under_k(arr, k)
     print(ans)
 
 
@@ -120,23 +111,15 @@ if __name__ == "__main__":
     solve()
 ```
 
-### How the code works  
-
-* `first_idx` keeps the smallest index where each remainder was seen.  
-* While iterating, we compute the current remainder `rem`.  
-* If we have seen `rem` before, the segment between the earlier index (exclusive) and the current index (inclusive) sums to a multiple of `k`.  
-* The maximal length is updated accordingly.  
-* If the remainder is new, we record its index – we never overwrite because the earliest occurrence yields the longest possible segment later.
-
-
+--------------------------------------------------------------------
 
 ## Complexity  
 
-- **Time:** `O(n)` – one linear scan, each operation (`%`, dictionary lookup/insertion) is `O(1)` on average.  
-- **Space:** `O(min(k, n))` – at most one entry per distinct remainder, i.e. at most `k` entries, but never more than `n+1` because we only encounter `n+1` prefix sums.
+- **Time:** `O(N)` – each array element is added to the window once and removed at most once.  
+- **Space:** `O(1)` – only a few integer variables are used irrespective of `N`.
 
-
+--------------------------------------------------------------------
 
 ## Key Insight  
 
-Two prefix sums with the same remainder modulo `k` delimit a sub‑array whose sum is divisible by `k`; storing the earliest occurrence of each remainder lets us obtain the longest such sub‑array in a single pass.
+Because all numbers are positive, a sliding window can be expanded greedily and only needs to shrink when the sum exceeds `K`, guaranteeing a linear‑time solution.
